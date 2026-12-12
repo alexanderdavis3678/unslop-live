@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Unslop, live: a dashboard redesigns itself</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141415'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23e8a54b' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Poppins:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* ---------- page chrome (already unslopped: graphite ramp, one accent) ---------- */
+:root{
+  --bg:#141415;--deep:#0f0f10;--card:#19191b;--raised:#232325;
+  --t1:#ededed;--t2:#a1a1a6;--t3:#85858b;--line:rgba(237,237,237,.08);
+  --acc:#e8a54b;--pos:#4cc38a;--neg:#e5484d;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--t1);font:400 15px/22px Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh}
+a{color:inherit}
+.page{max-width:1360px;margin:0 auto;padding:32px 32px 64px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px}
+.top h1{font-size:32px;line-height:1.15;font-weight:500;letter-spacing:-.01em}
+.top p{color:var(--t2);margin-top:8px;max-width:40rem}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--t2);font:500 13px/1 Geist,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background-color .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease)}
+.chip:hover{color:var(--t1);background:var(--raised)}
+.chip:focus-visible,.play:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--raised);color:var(--t1);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.chip .n{font:400 12px/1 'Geist Mono',monospace;color:var(--t3)}
+.play{height:32px;padding:0 14px;border-radius:8px;border:0;background:var(--t1);color:#141415;font:500 13px/1 Geist,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .12s var(--ease)}
+.play:active{transform:scale(.97)}
+.frame{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#09090a}
+.fit{position:relative;width:1280px;height:800px;transform-origin:0 0}
+.status{display:flex;justify-content:space-between;gap:16px;margin-top:12px;color:var(--t3);font:400 12px/16px 'Geist Mono',monospace}
+.status b{color:var(--t1);font-weight:500}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
+.note{border-top:1px solid var(--line);padding-top:16px;transition:opacity .3s var(--ease)}
+.note h3{font-size:15px;font-weight:500;display:flex;gap:8px;align-items:baseline}
+.note h3 span{font:400 12px/1 'Geist Mono',monospace;color:var(--t3)}
+.note p{color:var(--t2);font-size:14px;line-height:21px;margin-top:8px}
+.note.dim{opacity:.4}
+.dir{margin-top:40px;display:grid;grid-template-columns:200px 1fr;gap:8px 24px;border-top:1px solid var(--line);padding-top:24px;font-size:14px}
+.dir dt{color:var(--t3)}
+.dir dd{color:var(--t2)}
+.credit{margin-top:40px;color:var(--t3);font-size:13px}
+@media (max-width:900px){.notes{grid-template-columns:1fr 1fr}.dir{grid-template-columns:1fr}.page{padding:20px 16px 48px}}
+@media (max-width:560px){.notes{grid-template-columns:1fr}}
+
+/* ======================================================================
+   THE STAGE. Step 0 = the vibecoded original. .s1 .s2 .s3 .s4 add up.
+   Only values change, never structure, so everything tweens in place.
+   ====================================================================== */
+#stage{--d:0ms;position:absolute;inset:0;display:flex;overflow:hidden;
+  background:#0d0a1f;color:#e9e4ff;font-family:Poppins,sans-serif;font-weight:500}
+#stage *{transition-property:padding,margin,gap,height,width,max-width,max-height,border-radius,background-color,color,border-color,box-shadow,opacity,font-size,letter-spacing,line-height,transform,filter,top,left,right,bottom,outline-color;
+  transition-duration:900ms;transition-timing-function:var(--ease);transition-delay:var(--d)}
+#stage{transition:background-color 900ms var(--ease),color 900ms var(--ease)}
+#stage.s2{background:#141415;color:#ededed}
+#stage.s3{font-family:Geist,sans-serif;font-weight:400}
+#stage.still *,#stage.still *::before,#stage.still *::after{transition:none!important}
+#red,#red *{transition-property:background-color,border-color,opacity,transform;transition-duration:.4s;transition-delay:0ms}
+[data-out]:not(.blk):not(.spark):not(.badge){display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;max-width:4em}
+.layer{position:absolute;inset:0;pointer-events:none;transition:opacity 900ms var(--ease)}
+.blobs{background:
+  radial-gradient(600px 400px at 85% -10%,rgba(168,85,247,.45),transparent 70%),
+  radial-gradient(500px 380px at 30% 110%,rgba(59,130,246,.35),transparent 70%),
+  radial-gradient(300px 300px at 60% 45%,rgba(236,72,153,.18),transparent 70%)}
+.s2 .blobs{opacity:0}
+
+/* sidebar */
+.side{position:relative;width:268px;flex:none;padding:22px 17px;display:flex;flex-direction:column;gap:27px;
+  background:rgba(25,16,56,.7);border-right:1px solid rgba(168,85,247,.35);box-shadow:4px 0 30px rgba(168,85,247,.25)}
+.s1 .side{padding:20px 16px;gap:24px}
+.s2 .side{background:#0f0f10;border-right-color:rgba(237,237,237,.08);box-shadow:4px 0 30px rgba(0,0,0,0)}
+
+.brand{display:flex;align-items:center;gap:11px;height:38px}
+.s1 .brand{gap:10px;height:32px}
+.mark{position:relative;width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;
+  background:#7c3aed;box-shadow:0 0 22px rgba(168,85,247,.8)}
+.mark::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,#a855f7,#3b82f6);transition:opacity 900ms var(--ease) var(--d)}
+.s1 .mark{width:28px;height:28px;border-radius:8px}
+.s2 .mark{background:#e8a54b;box-shadow:0 0 22px rgba(168,85,247,0)}
+.s2 .mark::before{opacity:0}
+.mark .emo{position:relative;font-size:18px}
+.mark svg{position:absolute;width:16px;height:16px;opacity:0}
+.s2 .mark .emo{opacity:0}.s2 .mark svg{opacity:1}
+.brand-name{font-size:19px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.s3 .brand-name{font-size:17px;font-weight:600;letter-spacing:0}
+.badge{display:inline-block;overflow:hidden;white-space:nowrap;max-width:80px;font-size:10px;font-weight:800;letter-spacing:.1em;padding:3px 7px;border-radius:999px;
+  background:#ec4899;color:#fff;box-shadow:0 0 14px rgba(236,72,153,.7)}
+
+.search{display:flex;align-items:center;gap:9px;height:43px;padding:0 13px;border-radius:14px;color:#a79cd6;font-size:14px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(168,85,247,.4)}
+.s1 .search{gap:8px;height:36px;padding:0 12px}
+.s3 .search{font-weight:400}
+.s2 .search{background:#19191b;border-color:rgba(237,237,237,.08);color:#85858b}
+.s4 .search{border-radius:8px}
+.search .grow{flex:1}
+
+.ib{position:relative;width:20px;height:20px;flex:none;display:grid;place-items:center}
+.ib .emo{font-size:16px;line-height:1}
+.ib svg{position:absolute;inset:2px;width:16px;height:16px;opacity:0}
+.s2 .ib .emo{opacity:0}.s2 .ib svg{opacity:1}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+kbd{font:400 11px/1 'Geist Mono',monospace;color:#85858b;border:1px solid rgba(237,237,237,.12);border-bottom-width:2px;border-radius:4px;padding:3px 5px;display:inline-block;overflow:hidden;white-space:nowrap}
+
+.navgrp{display:flex;flex-direction:column;gap:7px}
+.s1 .navgrp{gap:2px}
+.label{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a855f7;margin:0 0 5px 11px}
+.s1 .label{margin:0 0 6px 12px}
+.s2 .label{color:#85858b}
+.s3 .label{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;font-family:Geist,sans-serif}
+.nav{display:flex;align-items:center;gap:13px;height:41px;padding:0 11px;border-radius:13px;font-size:15px;color:#c9c0f2;position:relative}
+.nav .bg{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#a855f7,#6366f1);box-shadow:0 0 24px rgba(168,85,247,.6);opacity:0;transition:opacity 900ms var(--ease) var(--d)}
+.nav.on .bg{opacity:1}
+.nav.on{color:#fff;font-weight:600}
+.nav > *:not(.bg){position:relative}
+.nav .cnt{margin-left:auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#ec4899;color:#fff;box-shadow:0 0 12px rgba(236,72,153,.7)}
+.s1 .nav{gap:10px;height:34px;padding:0 12px}
+.s2 .nav{color:#a1a1a6}
+.s2 .nav.on{color:#ededed;background:#232325;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.s2 .nav.on .bg{opacity:0}
+.s2 .nav .cnt{background:rgba(0,0,0,0);box-shadow:0 0 12px rgba(0,0,0,0);color:#85858b}
+.s3 .nav{font-size:14px;font-family:Geist,sans-serif;font-weight:400}
+.s3 .nav.on{font-weight:500}
+.s4 .nav{border-radius:8px}
+.s4 .nav .cnt{font:400 12px/1 'Geist Mono',monospace;padding:2px 0}
+
+.upgrade{position:relative;margin-top:auto;padding:18px;border-radius:22px;overflow:hidden;max-height:200px;
+  background:linear-gradient(135deg,#7c3aed,#db2777);box-shadow:0 10px 40px rgba(219,39,119,.45)}
+.upgrade b{display:block;font-size:16px;font-weight:800;color:#fff}
+.upgrade p{font-size:12.5px;line-height:18px;color:#f5d0fe;margin:6px 0 12px}
+.upgrade button{all:unset;display:block;text-align:center;font-size:13px;font-weight:700;padding:9px;border-radius:999px;background:#fff;color:#7c3aed}
+
+/* main column */
+.main{position:relative;flex:1;padding:29px 35px;display:flex;flex-direction:column;gap:31px;min-width:0}
+.s1 .main{padding:32px 32px;gap:32px}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.h1{font-size:34px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.h1 .from{background:linear-gradient(90deg,#f0abfc,#a78bfa,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.s3 .h1{font-size:32px;font-weight:500;letter-spacing:-.01em}
+.sub{margin-top:9px;font-size:15px;color:#b6acdf}
+.s1 .sub{margin-top:8px}
+.s2 .sub{color:#a1a1a6}
+.s3 .sub{font-size:15px;font-weight:400}
+.live{display:inline-flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;padding:4px 0 4px 5px;margin-left:-5px;font:400 12px/16px 'Geist Mono',monospace;color:#85858b;margin-top:12px}
+.live i{width:6px;height:6px;border-radius:50%;background:#4cc38a;position:relative}
+.live i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid #4cc38a;opacity:0;animation:none}
+.s4 .live i::after{animation:ping 2.4s var(--ease) infinite}
+@keyframes ping{0%{transform:scale(.4);opacity:.7}80%,100%{transform:scale(1.4);opacity:0}}
+
+.cta{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:9px;height:49px;padding:0 23px;border-radius:999px;white-space:nowrap;
+  font-size:15px;font-weight:700;color:#fff;background:#7c3aed;box-shadow:0 0 34px rgba(168,85,247,.75);position:relative;overflow:hidden}
+.cta::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#a855f7,#ec4899);transition:opacity 900ms var(--ease) var(--d)}
+.cta > *{position:relative}
+.s1 .cta{gap:8px;height:40px;padding:0 16px;border-radius:20px}
+.s2 .cta{background:#ededed;color:#141415;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.s2 .cta::before{opacity:0}
+.s3 .cta{font-family:Geist,sans-serif;font-weight:500;font-size:14px}
+.s4 .cta{border-radius:10px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:19px}
+.s1 .stats{gap:16px}
+.stat{position:relative;overflow:hidden;padding:21px 23px;border-radius:24px;height:150px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(168,85,247,.35);box-shadow:0 0 30px rgba(124,58,237,.25)}
+.s1 .stat{padding:20px;height:136px}
+.s2 .stat{background:#19191b;border-color:rgba(237,237,237,.08);box-shadow:0 0 30px rgba(0,0,0,0)}
+.s4 .stat{border-radius:14px}
+.stat .k{display:flex;align-items:center;gap:0;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#a79cd6}
+.stat .k [data-out]{margin-right:7px}
+.s1 .stat .k [data-out]{margin-right:8px}
+.s2 .stat .k{color:#a1a1a6}
+.s3 .stat .k{font-family:Geist,sans-serif;font-size:13px;font-weight:400;letter-spacing:0;text-transform:none}
+.stat .v{margin-top:13px;font-size:31px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.s1 .stat .v{margin-top:12px}
+.s3 .stat .v{font-family:Geist,sans-serif;font-weight:500;font-size:30px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.chg{display:inline-block;margin-top:13px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;
+  background:rgba(34,197,94,.18);color:#4ade80;box-shadow:0 0 14px rgba(34,197,94,.4)}
+.s1 .chg{margin-top:12px;padding:4px 8px}
+.s2 .chg{background:rgba(0,0,0,0);box-shadow:0 0 14px rgba(0,0,0,0);color:#4cc38a;padding:4px 0}
+.s3 .chg{font-family:Geist,sans-serif;font-weight:500;font-size:13px}
+.chg .vs{color:#85858b;font-weight:400}
+.chg{line-height:16px}.chg > span,.stat .v > span{vertical-align:top!important}
+.spark{position:absolute;right:20px;top:20px;display:flex;align-items:flex-end;gap:3px;height:34px;max-height:34px;overflow:hidden}
+.spark i{width:5px;border-radius:3px;background:linear-gradient(#f0abfc,#7c3aed);box-shadow:0 0 8px rgba(240,171,252,.7)}
+.s2 .spark i{background:#3a3a3d;box-shadow:0 0 8px rgba(0,0,0,0)}
+
+/* receipt: the moment inside the revenue card */
+.receipt{position:absolute;right:10px;top:62px;width:72px;padding:8px 7px 12px;background:#f2ece0;color:#2a251d;border-radius:3px;
+  font:400 7px/10px 'Geist Mono',monospace;transform:rotate(6deg) translateY(150px);opacity:0;
+  box-shadow:0 10px 24px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.4) inset;
+  -webkit-mask:radial-gradient(4px at 50% 100%,#0000 96%,#000) 50% 100%/8px 100% repeat-x;mask:radial-gradient(4px at 50% 100%,#0000 96%,#000) 50% 100%/8px 100% repeat-x}
+.receipt .rl{display:flex;justify-content:space-between}
+.receipt hr{border:0;border-top:1px dashed #b9ae99;margin:5px 0}
+.receipt .tot{font-weight:500;font-size:8px}
+.receipt .paid{margin-top:6px;text-align:center;letter-spacing:.2em;color:#2f7a52;border:1px solid #2f7a52;border-radius:2px;font-size:8px;padding:1px 0;transform:rotate(-3deg)}
+.s4 .receipt{opacity:1;transform:rotate(6deg) translateY(0)}
+
+/* bottom row */
+.row{display:grid;grid-template-columns:1fr 340px;gap:19px;flex:1;min-height:0}
+.s1 .row{gap:16px}
+.card{position:relative;display:flex;flex-direction:column;padding:23px;border-radius:26px;overflow:hidden;
+  background:rgba(255,255,255,.05);border:1px solid rgba(168,85,247,.35);box-shadow:0 0 30px rgba(124,58,237,.25)}
+.s1 .card{padding:24px}
+.s2 .card{background:#19191b;border-color:rgba(237,237,237,.08);box-shadow:0 0 30px rgba(0,0,0,0)}
+.s4 .card{border-radius:16px}
+.ct{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800}
+.s3 .ct{font-family:Geist,sans-serif;font-size:15px;font-weight:500}
+.legend{font:400 12px/16px 'Geist Mono',monospace;color:#85858b;display:inline-flex;gap:16px;overflow:hidden;white-space:nowrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:2px;background:#3a3a3d}
+.legend i.a{background:#e8a54b}
+
+.chart{position:relative;margin-top:21px;flex:1;min-height:200px;display:flex;align-items:flex-end;gap:13px;padding:0 0 26px 0}
+.s1 .chart{margin-top:24px;gap:12px}
+.grid{position:absolute;inset:0 0 26px 0;display:flex;flex-direction:column;justify-content:space-between;opacity:0}
+.grid div{border-top:1px solid rgba(237,237,237,.06);font:400 11px/1 'Geist Mono',monospace;color:#6f6f75;padding-top:4px}
+.s4 .grid{opacity:1}
+.s4 .chart{padding-left:32px}
+.bar{position:relative;flex:1;border-radius:14px 14px 4px 4px;background:#2c2c30;z-index:1}
+.bar::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,hsl(var(--h) 90% 55%),hsl(calc(var(--h) + 50) 95% 70%));
+  box-shadow:0 0 18px hsl(var(--h) 90% 60% / .7);transition:opacity 900ms var(--ease) var(--d)}
+.s2 .bar::before{opacity:0}
+.s2 .bar.now{background:#e8a54b}
+.s4 .bar{border-radius:4px 4px 2px 2px}
+.bar b{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:#a79cd6;text-transform:uppercase;letter-spacing:.1em}
+.s2 .bar b{color:#85858b}
+.s3 .bar b{font:400 11px/1 'Geist Mono',monospace;letter-spacing:0;text-transform:none}
+.bar em{position:absolute;top:-18px;left:0;right:0;text-align:center;font:500 11px/1 'Geist Mono',monospace;font-style:normal;color:#e8a54b;opacity:0}
+.s4 .bar.now em{opacity:1}
+
+.list{margin-top:17px;display:flex;flex-direction:column;gap:9px}
+.s1 .list{margin-top:16px;gap:4px}
+.li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;column-gap:11px;height:43px;padding:0 11px;border-radius:16px;
+  background:rgba(255,255,255,.04)}
+.s1 .li{column-gap:12px;height:40px;padding:0 8px}
+.s2 .li{background:rgba(255,255,255,0)}
+.s4 .li{border-radius:8px;grid-template-columns:24px 1fr auto}
+.rk{font-size:12px;font-weight:800;padding:3px 0;border-radius:999px;text-align:center;color:#fff;background:linear-gradient(90deg,#a855f7,#ec4899);box-shadow:0 0 12px rgba(236,72,153,.6)}
+.s2 .rk{background:rgba(0,0,0,0);box-shadow:0 0 12px rgba(0,0,0,0);color:#85858b}
+.s2 .rk{background-image:none}
+.s3 .rk{font:400 12px/1 'Geist Mono',monospace;text-align:left}
+.nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.s3 .nm{font-family:Geist,sans-serif;font-weight:400;color:#ededed}
+.nm .track{display:block;height:2px;margin-top:0;border-radius:1px;background:rgba(237,237,237,.08);max-height:0;opacity:0;overflow:hidden}
+.nm .track i{display:block;height:100%;width:var(--w);background:#5a5a5f}
+.li:first-child .nm .track i{background:#e8a54b}
+.s4 .nm .track{margin-top:6px;max-height:2px;opacity:1}
+.amt{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(168,85,247,.2);color:#e9d5ff;box-shadow:0 0 12px rgba(168,85,247,.45)}
+.s2 .amt{background:rgba(0,0,0,0);box-shadow:0 0 12px rgba(0,0,0,0);color:#ededed;padding:4px 0}
+.s3 .amt{font-family:Geist,sans-serif;font-weight:500;font-variant-numeric:tabular-nums}
+
+/* text that changes: old blurs out, new rolls in letter by letter */
+.swap{position:relative;display:inline-grid;vertical-align:top}
+.swap > span{grid-area:1/1}
+.swap .from{transition:opacity 500ms var(--ease),filter 500ms var(--ease),transform 500ms var(--ease);transition-delay:var(--d)}
+.swap .to{white-space:pre}
+.swap > span{display:block;overflow:hidden;white-space:nowrap}
+.swap.done .from,.swap:not(.done) .to{max-width:0!important}
+.swap .to span{display:inline-block;opacity:0;transform:translateY(.5em);filter:blur(4px);transition:opacity 420ms var(--ease),transform 420ms var(--ease),filter 420ms var(--ease)}
+.swap.done .from{opacity:0;filter:blur(8px);transform:translateY(-.3em)}
+.swap.done .to span{opacity:1;transform:none;filter:none}
+
+/* things that leave / arrive */
+[data-out].gone{opacity:0!important;max-width:0!important;max-height:0!important;padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-right:0!important;box-shadow:none!important}
+[data-out].gone.blk{padding:0!important;margin:0!important;border-width:0}
+[data-in]{max-width:0;opacity:0}
+[data-in].shown{max-width:420px;opacity:1}
+.chg [data-in]{display:inline-block;overflow:hidden;white-space:nowrap}
+
+/* ---------- redlines ---------- */
+#red{position:absolute;inset:0;pointer-events:none;z-index:50;font:500 11px/1 'Geist Mono',monospace}
+.rg{position:absolute;width:1px;background:#ff3b3b;transition:background-color .4s,opacity .4s}
+.rg::before,.rg::after{content:"";position:absolute;left:-4px;width:9px;height:1px;background:inherit}
+.rg::before{top:0}.rg::after{bottom:0}
+.rg span{position:absolute;left:8px;top:50%;transform:translateY(-50%);background:#ff3b3b;color:#fff;padding:2px 4px;border-radius:3px;white-space:nowrap;transition:background-color .4s}
+.rg.ok{background:#fff}.rg.ok span{background:#fff;color:#141415}
+.rr{position:absolute;border:1px dashed #ff3b3b;transition:border-color .4s,opacity .4s}
+.rr span{position:absolute;right:-1px;top:-19px;background:#ff3b3b;color:#fff;padding:2px 4px;border-radius:3px;white-space:nowrap}
+.rr.ok{border-color:#fff}.rr.ok span{background:#fff;color:#141415}
+.rs{position:absolute;border:1.5px solid #ff3b3b;border-radius:4px;opacity:0;transform:scale(1.04);transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.rs span{position:absolute;left:-1.5px;top:-20px;background:#ff3b3b;color:#fff;padding:3px 6px;border-radius:3px;white-space:nowrap;font:500 11px/1 Geist,sans-serif}
+.rs.on{opacity:1;transform:none}
+.fade{opacity:0!important}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>Unslop, live</h1>
+      <p>A vibecoded dashboard redesigns itself, one pass at a time. Nothing gets swapped out: every gap, colour and corner moves from its old value to its new one. Use the steps to go back and forth.</p>
+    </div>
+    <div class="controls" role="group" aria-label="Steps">
+      <button class="play" id="play"><svg class="i" width="14" height="14" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="currentColor" stroke="none"/></svg><span>Play</span></button>
+      <button class="chip" data-step="0"><span class="n">0</span>Before</button>
+      <button class="chip" data-step="1"><span class="n">1</span>Spacing</button>
+      <button class="chip" data-step="2"><span class="n">2</span>Colour and icons</button>
+      <button class="chip" data-step="3"><span class="n">3</span>Type and copy</button>
+      <button class="chip" data-step="4"><span class="n">4</span>Details</button>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <div class="fit" id="fit">
+      <div id="stage">
+        <div class="layer blobs"></div>
+
+        <aside class="side">
+          <div class="brand" data-gap="side" data-slop="Glow logo">
+            <span class="mark"><span class="emo">✨</span><svg class="i" viewBox="0 0 24 24" style="stroke:#141415;stroke-width:2.5"><circle cx="12" cy="12" r="6.5"/></svg></span>
+            <span class="brand-name"><span class="swap" data-at="3"><span class="from">OfferDesk AI</span><span class="to">Offerdesk</span></span></span>
+            <span class="badge" data-out="2">BETA 🚀</span>
+          </div>
+
+          <div class="search" data-gap="side">
+            <span class="ib"><span class="emo">🔍</span><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+            <span class="grow"><span class="swap" data-at="3"><span class="from">Search anything...</span><span class="to">Search</span></span></span>
+            <kbd data-in="4">⌘K</kbd>
+          </div>
+
+          <div class="navgrp" data-gap="side">
+            <div class="label">Navigation</div>
+            <div class="nav on" data-radius><span class="bg"></span><span class="ib"><span class="emo">📊</span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><span>Dashboard</span></div>
+            <div class="nav" data-slop="Emoji icons"><span class="ib"><span class="emo">🎯</span><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span><span>Offers</span><span class="cnt">6</span></div>
+            <div class="nav"><span class="ib"><span class="emo">🌍</span><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18M3 12h18"/></svg></span><span>Countries</span><span class="cnt">14</span></div>
+            <div class="nav"><span class="ib"><span class="emo">💸</span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 10h18"/></svg></span><span>Payouts</span></div>
+            <div class="nav"><span class="ib"><span class="emo">⚙️</span><svg class="i" viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span><span>Settings</span></div>
+          </div>
+
+          <div class="upgrade blk" data-out="2" data-slop="Hype copy">
+            <b>Unlock PRO ✨</b>
+            <p>Supercharge your sales with AI-powered insights. Loved by 10,000+ affiliates!</p>
+            <button>Upgrade now 🚀</button>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="head" data-gap="main">
+            <div>
+              <div class="h1" data-slop="Gradient text"><span class="swap" data-at="3"><span class="from">Welcome back, Bob! 👋</span><span class="to">December 2026</span></span></div>
+              <div class="sub"><span class="swap" data-at="3"><span class="from">Here's what's happening with your offers today!!</span><span class="to">Sales and clicks across 6 offers, 1–12 Dec</span></span></div>
+              <div class="live" data-in="4"><i></i>Last sale 2 min ago · Copperleaf Coffee · DE</div>
+            </div>
+            <button class="cta" data-radius data-slop="Glow button"><span class="ib"><span class="emo">✨</span><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><span class="swap" data-at="3"><span class="from">Generate AI Report</span><span class="to">Export</span></span></button>
+          </header>
+
+          <section class="stats" data-gap="main">
+            <div class="stat" data-radius>
+              <div class="k"><span data-out="2">💰</span>Revenue</div>
+              <div class="v">$12,480<span data-out="3">.50</span></div>
+              <div class="chg">+12<span data-out="3">.5</span>%<span data-out="2">🔥</span><span class="vs" data-in="3">&nbsp;vs 1–12 Nov</span></div>
+              <div class="spark" data-out="4"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:75%"></i><i style="height:100%"></i></div>
+              <div class="receipt" aria-hidden="true">
+                <div class="rl"><span>SALE</span><span>#4212</span></div>
+                <div class="rl"><span>12 DEC</span><span>14:06</span></div>
+                <hr>
+                <div class="rl"><span>Copperleaf</span><span>1×</span></div>
+                <div class="rl"><span>Payout</span><span>80.00</span></div>
+                <hr>
+                <div class="rl tot"><span>TOTAL</span><span>$80.00</span></div>
+                <div class="paid">PAID</div>
+              </div>
+            </div>
+            <div class="stat">
+              <div class="k"><span data-out="2">👆</span>Clicks</div>
+              <div class="v">4,212</div>
+              <div class="chg">+8<span data-out="3">.1</span>%<span data-out="2">🚀</span><span class="vs" data-in="3">&nbsp;vs 1–12 Nov</span></div>
+              <div class="spark" data-out="4"><i style="height:60%"></i><i style="height:45%"></i><i style="height:80%"></i><i style="height:65%"></i><i style="height:95%"></i><i style="height:85%"></i></div>
+            </div>
+            <div class="stat">
+              <div class="k"><span data-out="2">🛒</span>Sales</div>
+              <div class="v">156</div>
+              <div class="chg">+12<span data-out="3">.2</span>%<span data-out="2">⚡</span><span class="vs" data-in="3">&nbsp;vs 1–12 Nov</span></div>
+              <div class="spark" data-out="4"><i style="height:50%"></i><i style="height:65%"></i><i style="height:45%"></i><i style="height:80%"></i><i style="height:70%"></i><i style="height:100%"></i></div>
+            </div>
+            <div class="stat">
+              <div class="k"><span data-out="2">💎</span>Earnings per click</div>
+              <div class="v">$2.96</div>
+              <div class="chg">+3<span data-out="3">.8</span>%<span data-out="2">✨</span><span class="vs" data-in="3">&nbsp;vs 1–12 Nov</span></div>
+              <div class="spark" data-out="4"><i style="height:70%"></i><i style="height:60%"></i><i style="height:75%"></i><i style="height:65%"></i><i style="height:85%"></i><i style="height:90%"></i></div>
+            </div>
+          </section>
+
+          <section class="row" data-gap="main">
+            <div class="card" data-radius>
+              <div class="ct"><span class="swap" data-at="3"><span class="from">📈 Sales Overview 🔥</span><span class="to">Sales per day</span></span>
+                <span class="legend" data-in="4"><span><i></i>1–11 Dec</span><span><i class="a"></i>Today</span></span></div>
+              <div class="chart" id="chart" data-slop="Rainbow bars">
+                <div class="grid"><div>20</div><div>15</div><div>10</div><div>5</div><div></div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="ct"><span class="swap" data-at="3"><span class="from">🏆 Top Offers</span><span class="to">Revenue by offer</span></span></div>
+              <div class="list" id="list"></div>
+            </div>
+          </section>
+        </main>
+
+        <div id="red"></div>
+      </div>
+    </div>
+  </div>
+  <div class="status"><span>Step <b id="stepName">0 · Before</b></span><span id="hint">Fictional offers and figures, made up for this demo</span></div>
+
+  <div class="notes" id="notes">
+    <div class="note" data-n="1"><h3><span>1</span>Spacing</h3><p>Every gap moves onto a 4 px grid: 27 becomes 24, 31 becomes 32, 13 becomes 12. Nav rows go from 41 to 34 px with 2 px between them, so the menu reads as one block.</p></div>
+    <div class="note" data-n="2"><h3><span>2</span>Colour and icons</h3><p>The purple wash, the glows and the rainbow bars drain into one graphite ramp. Amber is the only accent: the logo, today's bar and the top offer. Emoji become one line-icon set at one size.</p></div>
+    <div class="note" data-n="3"><h3><span>3</span>Type and copy</h3><p>Poppins 800 becomes Geist 400 and 500, with no shouting labels. The greeting becomes the period, the hype goes, and every change says what it is compared with.</p></div>
+    <div class="note" data-n="4"><h3><span>4</span>Details</h3><p>Corners nest (16 outside, 8 inside) instead of everything being a pill. Sparklines come off the stat cards. The revenue card gets one real object, a paid receipt, and a live sale dot is the one signature detail.</p></div>
+  </div>
+
+  <dl class="dir">
+    <dt>Product</dt><dd>A desk that shows clicks and sales across a small team's affiliate offers</dd>
+    <dt>Character</dt><dd>Exact, quiet, a little warm</dd>
+    <dt>World</dt><dd>Paper receipts and a trading ledger at the end of the day</dd>
+    <dt>Moments</dt><dd>The sales chart with today in amber, and a paid receipt sliding into the revenue card</dd>
+    <dt>Signature</dt><dd>The live dot next to the last sale</dd>
+  </dl>
+
+  <p class="credit">Rules from <a href="https://github.com/heydamir/unslop">unslop by @heydamir</a>, CC BY 4.0. The redesign, code and animation were built for this page.</p>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage'), fit = document.getElementById('fit'), frame = document.getElementById('frame');
+  const red = document.getElementById('red');
+  const NAMES = ['Before','Spacing','Colour and icons','Type and copy','Details'];
+  const sales = [9,11,14,12,10,15,13,16,12,14,17,13];
+  const offers = [['Night Calm Tea',3840],['Copperleaf Coffee',3120],['Ridge Joint Balm',2160],['Lumen Sleep Spray',1760],['Fernwell Greens',960],['Arbor Patch',640]];
+  const medal = ['🥇','🥈','🥉','4','5','6'];
+
+  // chart bars
+  const chart = document.getElementById('chart');
+  sales.forEach((s, i) => {
+    const b = document.createElement('div');
+    b.className = 'bar' + (i === sales.length - 1 ? ' now' : '');
+    b.style.height = (s / 20 * 100) + '%';
+    b.style.setProperty('--h', (270 + i * 22) % 360);
+    const day = i + 1;
+    b.innerHTML = `<em>${s}</em><b>${day === 12 ? 'Today' : day}</b>`;
+    chart.appendChild(b);
+  });
+  // offer list
+  const list = document.getElementById('list');
+  offers.forEach(([n, v], i) => {
+    const li = document.createElement('div');
+    li.className = 'li';
+    li.innerHTML = `<span class="rk"><span class="swap" data-at="3"><span class="from">#${i + 1}${i < 3 ? ' ' + medal[i] : ''}</span><span class="to">${i + 1}</span></span></span>
+      <span class="nm">${n}<span class="track"><i style="--w:${(v / 3840 * 100).toFixed(1)}%"></i></span></span>
+      <span class="amt">$${v.toLocaleString('en-US')}</span>`;
+    list.appendChild(li);
+  });
+
+  // letters for rolling text
+  stage.querySelectorAll('.swap .to').forEach(to => {
+    const t = to.textContent; to.textContent = '';
+    [...t].forEach((ch, k) => {
+      const s = document.createElement('span');
+      s.textContent = ch === ' ' ? ' ' : ch;
+      s.style.transitionDelay = `calc(var(--d) + ${180 + k * 22}ms)`;
+      to.appendChild(s);
+    });
+  });
+
+  // fix each swap half to its own width so the box tweens from old width to new
+  const measure = () => {
+    const spans = [...stage.querySelectorAll('.swap > span')];
+    spans.forEach(sp => { sp.style.transition = 'none'; sp.style.maxWidth = (sp.scrollWidth + 4) + 'px'; });
+    void stage.offsetWidth;
+    spans.forEach(sp => { sp.style.transition = ''; });
+  };
+  document.fonts.ready.then(measure);
+  document.fonts.addEventListener('loadingdone', measure);
+
+  // scale the 1280x800 stage to the frame
+  let scale = 1;
+  const resize = () => {
+    scale = frame.clientWidth / 1280;
+    fit.style.transform = `scale(${scale})`;
+    frame.style.height = (800 * scale) + 'px';
+  };
+  addEventListener('resize', resize); resize();
+
+  // wave: each element starts a little later, from the top left down
+  const box = el => { const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    return { x: (r.left - s.left) / scale, y: (r.top - s.top) / scale, w: r.width / scale, h: r.height / scale }; };
+  stage.querySelectorAll('*').forEach(el => {
+    const b = box(el);
+    el.style.setProperty('--d', Math.min(520, Math.round(b.x * 0.18 + b.y * 0.42)) + 'ms');
+  });
+
+  // ---------- redlines ----------
+  let raf = 0, mode = null, gapEls = [], radEls = [], tags = [];
+  const groups = {};
+  stage.querySelectorAll('[data-gap]').forEach(el => (groups[el.dataset.gap] ||= []).push(el));
+
+  function buildGaps() {
+    red.querySelectorAll('.rg').forEach(n => n.remove());
+    gapEls = [];
+    Object.values(groups).forEach(els => {
+      for (let i = 0; i < els.length - 1; i++) {
+        const n = document.createElement('div'); n.className = 'rg'; n.innerHTML = '<span></span>';
+        red.appendChild(n); gapEls.push({ n, a: els[i], b: els[i + 1] });
+      }
+    });
+    // inner paddings on two cards
+    [stage.querySelector('.stat'), stage.querySelector('.main')].forEach(el => {
+      const n = document.createElement('div'); n.className = 'rg pad'; n.innerHTML = '<span></span>';
+      red.appendChild(n); gapEls.push({ n, pad: el });
+    });
+  }
+  function buildRadii() {
+    red.querySelectorAll('.rr').forEach(n => n.remove());
+    radEls = [...stage.querySelectorAll('[data-radius]')].map(el => {
+      const n = document.createElement('div'); n.className = 'rr'; n.innerHTML = '<span></span>';
+      red.appendChild(n); return { n, el, from: Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius)) };
+    });
+  }
+  function drawGaps() {
+    gapEls.forEach(g => {
+      let x, y1, y2;
+      if (g.pad) { const b = box(g.pad); const p = parseFloat(getComputedStyle(g.pad).paddingTop);
+        x = b.x + b.w * 0.55; y1 = b.y; y2 = b.y + p; }
+      else { const a = box(g.a), b = box(g.b);
+        if (g.a.classList.contains('gone') || g.b.classList.contains('gone') && box(g.b).h < 2) { g.n.style.opacity = 0; return; }
+        x = Math.min(a.x, b.x) + (g.a.closest('.side') ? 200 : 520); y1 = a.y + a.h; y2 = b.y; }
+      const h = Math.max(0, y2 - y1);
+      g.n.style.cssText = `left:${x}px;top:${y1}px;height:${h}px`;
+      g.n.firstChild.textContent = Math.round(h);
+    });
+  }
+  function drawRadii() {
+    radEls.forEach(r => {
+      const b = box(r.el), cr = Math.round(parseFloat(getComputedStyle(r.el).borderTopLeftRadius));
+      const shown = Math.min(cr, Math.round(b.h / 2));
+      r.n.style.cssText = `left:${b.x - 3}px;top:${b.y - 3}px;width:${b.w + 6}px;height:${b.h + 6}px;border-radius:${shown + 3}px`;
+      r.n.firstChild.textContent = `r ${Math.min(r.from, Math.round(b.h / 2))} → ${shown}`;
+    });
+  }
+  function loop(until) {
+    cancelAnimationFrame(raf);
+    const tick = () => {
+      if (mode === 'gaps') drawGaps(); else if (mode === 'radii') drawRadii();
+      if (performance.now() < until) raf = requestAnimationFrame(tick);
+      else { red.querySelectorAll('.rg,.rr').forEach(n => n.classList.add('ok')); }
+    };
+    tick();
+  }
+  function clearRed(fadeOnly) {
+    cancelAnimationFrame(raf);
+    red.querySelectorAll('.rg,.rr').forEach(n => { n.classList.add('fade'); setTimeout(() => n.remove(), 420); });
+    hideTags();
+  }
+  function showTags() {
+    hideTags(true);
+    tags = [...stage.querySelectorAll('[data-slop]')].map((el, i) => {
+      const b = box(el); const n = document.createElement('div'); n.className = 'rs';
+      n.style.cssText = `left:${b.x - 4}px;top:${b.y - 4}px;width:${b.w + 8}px;height:${b.h + 8}px`;
+      n.innerHTML = `<span>${el.dataset.slop}</span>`; red.appendChild(n);
+      setTimeout(() => n.classList.add('on'), 120 + i * 140); return n;
+    });
+  }
+  function hideTags(now) { tags.forEach(n => { n.classList.remove('on'); setTimeout(() => n.remove(), now ? 0 : 360); }); tags = []; }
+
+  // ---------- steps ----------
+  let step = 0;
+  const chips = [...document.querySelectorAll('.chip')], notes = [...document.querySelectorAll('.note')];
+  function setStep(n) {
+    const prev = step; step = n;
+    measure();
+    for (let i = 1; i <= 4; i++) stage.classList.toggle('s' + i, i <= n);
+    stage.querySelectorAll('.swap').forEach(s => s.classList.toggle('done', n >= +s.dataset.at));
+    stage.querySelectorAll('[data-out]').forEach(s => s.classList.toggle('gone', n >= +s.dataset.out));
+    stage.querySelectorAll('[data-in]').forEach(s => s.classList.toggle('shown', n >= +s.dataset.in));
+    chips.forEach(c => c.setAttribute('aria-pressed', +c.dataset.step === n));
+    notes.forEach(c => c.classList.toggle('dim', +c.dataset.n > n));
+    document.getElementById('stepName').textContent = `${n} · ${NAMES[n]}`;
+    clearRed();
+    if (n === 0) { setTimeout(() => step === 0 && showTags(), prev === 0 ? 0 : 1100); return; }
+    if (n === 1 && prev === 0) { mode = 'gaps'; buildGaps(); loop(performance.now() + 1700); }
+    else if (n === 4 && prev === 3) { mode = 'radii'; buildRadii(); loop(performance.now() + 1700); }
+  }
+  chips.forEach(c => c.addEventListener('click', () => { stopPlay(); setStep(+c.dataset.step); }));
+
+  let timer = null;
+  const playBtn = document.getElementById('play');
+  function stopPlay() { clearTimeout(timer); timer = null; playBtn.lastChild.textContent = 'Play'; }
+  function play() {
+    if (timer) return stopPlay();
+    playBtn.lastChild.textContent = 'Stop';
+    const seq = [[0, 2300], [1, 2600], [2, 2400], [3, 2600], [4, 3000]];
+    let k = 0;
+    if (step !== 0) { setStep(0); }
+    const next = () => {
+      if (k >= seq.length) { stopPlay(); return; }
+      const [s, wait] = seq[k++];
+      if (s !== step || s === 0) setStep(s);
+      timer = setTimeout(next, wait);
+    };
+    timer = setTimeout(next, step === 0 ? 0 : 1200);
+  }
+  playBtn.addEventListener('click', play);
+
+  const q = new URLSearchParams(location.search).get('step');
+  if (q !== null) { if (location.hash === '#still') stage.classList.add('still'); setStep(+q); return; }
+  setStep(0);
+  // autoplay once when the stage comes into view
+  const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); setTimeout(play, 900); } }, { threshold: .5 });
+  document.fonts.ready.then(() => io.observe(frame));
+})();
+</script>
+</body>
+</html>
